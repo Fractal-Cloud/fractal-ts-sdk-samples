@@ -78,8 +78,8 @@ operations: s => ({
   //
   // Read `privateClusterDisabled` as the parameter's default intent, not as the
   // outcome: on AWS the realised posture is decided at create time from whether
-  // the agent shares the cluster's VPC (see "One thing to be precise about" in
-  // the molecule sample's README), and any failure to measure that leaves the
+  // the agent shares the cluster's VPC (see the AWS note in
+  // the molecule sample's header comment), and any failure to measure that leaves the
   // public endpoint on.
   withImage: (image: string) => s.workload.set('containerImage', image),
 }),
@@ -273,9 +273,9 @@ does not answer on 443, are two different failures with two different fixes.
 
 ---
 
-See also: [`basic_container_platform/README.md`](../basic_container_platform/README.md) for what atom mode
-is, and [`governed_network_container_platform`](../governed_network_container_platform)
+See also: the header comment of [`basic_container_platform/src/index.ts`](../basic_container_platform/src/index.ts) for what atom mode
+is, and [`governed_network_container_platform`](../governed_network_container_platform/src/index.ts)
 for molecule mode, where providing the agent's path is the platform's job rather
-than yours — with one AWS caveat that sample's README is precise about, and which
+than yours — with one AWS caveat that sample's header comment is precise about, and which
 matters for the same reason as everything above: agents are deployed only into
 management environments.

@@ -1,22 +1,16 @@
 {
   "name": "basic-container-platform",
   "version": "0.0.1",
-  "description": "Fractal + Live System sample — NetworkAndCompute domain (VirtualNetwork + Subnet + SecurityGroup + ContainerPlatform + Workloads)",
-  "files": [
-    "build/src"
-  ],
+  "private": true,
+  "description": "Fractal + Live System sample: atom-mode container platform (own network + cluster + three workloads)",
   "license": "AGPL-3.0-only",
   "scripts": {
     "lint": "gts lint",
-    "clean": "gts clean",
-    "compile": "node node_modules/typescript7/bin/tsc",
     "fix": "gts fix",
-    "prepare": "npm run compile",
-    "pretest": "npm run compile",
-    "posttest": "npm run lint"
+    "compile": "node node_modules/typescript7/bin/tsc"
   },
   "dependencies": {
-    "@fractal_cloud/sdk": "^2.13.1"
+    "@fractal_cloud/sdk": "3.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
@@ -26,5 +20,9 @@
   },
   "overrides": {
     "tmp": "^0.2.7"
+  },
+  "fractalSample": {
+    "providers": ["azure", "aws", "gcp"],
+    "default": "azure"
   }
 }
