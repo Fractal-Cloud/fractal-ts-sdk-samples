@@ -12,11 +12,12 @@
  * Providers (PROVIDER, default azure):
  *   azure  Azure Blob + Azure Database for PostgreSQL
  *   gcp    Cloud Storage + Cloud SQL for PostgreSQL
+ *   aws    Amazon S3 + Amazon RDS for PostgreSQL
  *   mixed  ONE Live System spanning two clouds: an AWS S3 bucket + an Azure
  *          PostgreSQL server (offer selection is per component)
  *
  * Environment variables:
- *   PROVIDER                 azure | gcp | mixed (default: azure)
+ *   PROVIDER                 azure | gcp | aws | mixed (default: azure)
  *   OWNER_ID                 UUID of the Fractal Cloud owner            (required)
  *   SERVICE_ACCOUNT_ID       Fractal Cloud service account id           (required)
  *   SERVICE_ACCOUNT_SECRET   Fractal Cloud service account secret       (required)
@@ -34,12 +35,16 @@
  */
 import {createHash} from 'node:crypto';
 import {
+  AwsRdsPostgresDatabase,
+  AwsRdsPostgresDbms,
   AwsS3,
   AzureBlob,
+  AzurePostgresDatabase,
   AzurePostgresDbms,
   createFractal,
   createFractalCloudClient,
   FractalApiError,
+  GcpPostgresDatabase,
   GcpPostgresDbms,
   GcsBucket,
   ObjectStorage,
@@ -53,15 +58,28 @@ import {
  * The provider named by PROVIDER. The supported list is the key set of the
  * targets map itself (see targetsFor), so it cannot drift from it.
  */
-function readProvider<T extends object>(targets: T): keyof T {
-  const value = process.env['PROVIDER'] ?? 'azure';
+function readProvider<T extends object>(
+  targets: T,
+  fallback: keyof T,
+): keyof T {
+  const value = process.env['PROVIDER'] ?? String(fallback);
   const supported = Object.keys(targets);
-  if (!supported.includes(value)) {
-    throw new Error(
-      `Unsupported PROVIDER '${value}'. Supported: ${supported.join(', ')}.`,
-    );
+  for (const key of supported) {
+    if (key === value && isKeyOf(targets, key)) {
+      return key;
+    }
   }
-  return value as keyof T;
+  throw new Error(
+    `Unsupported PROVIDER '${value}'. Supported: ${supported.join(', ')}.`,
+  );
+}
+
+/** A type guard, so the provider needs no cast. */
+function isKeyOf<T extends object>(
+  target: T,
+  key: string,
+): key is Extract<keyof T, string> {
+  return Object.hasOwn(target, key);
 }
 
 function required(name: string): string {
@@ -150,14 +168,20 @@ function authorFractal(
      * honors them; the Cloud SQL for PostgreSQL agent declares none.
      */
     lockDbmsSizing: boolean;
+    /**
+     * Lock the databases' charset and collation. The Azure and GCP PostgreSQL
+     * Database offers honor them; the RDS one declares neither.
+     */
+    lockDatabaseEncoding: boolean;
   },
 ) {
   const ids = storageIds(ownerId);
   return createFractal({
     id: posture.id,
-    // 1.2.0: the component ids changed (owner-derived suffix), so this is not
-    // the blueprint an owner may have registered as 1.1.0.
-    version: {major: 1, minor: 2, patch: 0},
+    // 1.3.0: the databases are now components of the blueprint (selected
+    // explicitly per provider), so this is not the blueprint an owner may have
+    // registered as 1.2.0.
+    version: {major: 1, minor: 3, patch: 0},
     description: 'Governed storage: an uploads bucket + a relational database.',
     boundedContextId: {
       ownerType: 'Personal',
@@ -195,28 +219,29 @@ function authorFractal(
           : engine,
       );
 
-      return {uploads, dbms};
+      // The databases the application owns. Each is its own component under
+      // the DBMS (not a child added at specialization time) so that each can
+      // be selected explicitly: the Database offer is named per provider in
+      // `targetsFor`. Charset and collation are architect-governed defaults,
+      // locked wherever the Database offer enforces them (see the posture).
+      const database = (id: 'orders' | 'audit', displayName: string) => {
+        const db = RelationalDatabase({id, displayName}).dependsOn(dbms);
+        return bp.add(
+          posture.lockDatabaseEncoding
+            ? db.withCharset('UTF8').withCollation('en_US.utf8')
+            : db,
+        );
+      };
+      const orders = database('orders', 'Orders');
+      const audit = database('audit', 'Audit');
+
+      return {uploads, dbms, orders, audit};
     },
 
+    // Application-level verbs only: the application's bucket folder layout.
+    // The databases are blueprint components, not operations.
     operations: s => ({
-      /** The application's bucket folder layout. */
       withFolders: (folders: string[]) => s.uploads.set('folders', folders),
-      /**
-       * The databases the application owns, by name. Each becomes a
-       * RelationalDatabase component under the DBMS, emitted by the selected
-       * DBMS offer in its own vendor family. Charset and collation are
-       * architect-governed defaults.
-       */
-      withDatabases: (names: string[]) => {
-        const adds = names.map(name =>
-          s.dbms.addChild(
-            RelationalDatabase({id: name, displayName: name})
-              .withCharset('UTF8')
-              .withCollation('en_US.utf8'),
-          ),
-        );
-        return st => adds.reduce((acc, add) => add(acc), st);
-      },
     }),
   });
 }
@@ -240,10 +265,13 @@ function targetsFor(ids: ReturnType<typeof storageIds>) {
         lockRetention: false,
         lockStorageClass: false,
         lockDbmsSizing: true,
+        lockDatabaseEncoding: true,
       },
       select: {
         ...entry(ids.uploads, AzureBlob({sku: 'Standard_LRS'})),
         ...entry(ids.dbms, AzurePostgresDbms({skuName: 'Standard_D2ds_v5'})),
+        orders: AzurePostgresDatabase({}),
+        audit: AzurePostgresDatabase({}),
       },
     },
     gcp: {
@@ -253,10 +281,29 @@ function targetsFor(ids: ReturnType<typeof storageIds>) {
         lockRetention: false,
         lockStorageClass: true,
         lockDbmsSizing: false,
+        lockDatabaseEncoding: true,
       },
       select: {
         ...entry(ids.uploads, GcsBucket({region: 'EU'})),
         ...entry(ids.dbms, GcpPostgresDbms({})),
+        orders: GcpPostgresDatabase({}),
+        audit: GcpPostgresDatabase({}),
+      },
+    },
+    aws: {
+      posture: {
+        id: 'basic-storage-aws',
+        lockVersioning: true,
+        lockRetention: true,
+        lockStorageClass: false,
+        lockDbmsSizing: false,
+        lockDatabaseEncoding: false,
+      },
+      select: {
+        ...entry(ids.uploads, AwsS3({region: 'us-east-1'})),
+        ...entry(ids.dbms, AwsRdsPostgresDbms({})),
+        orders: AwsRdsPostgresDatabase({}),
+        audit: AwsRdsPostgresDatabase({}),
       },
     },
     mixed: {
@@ -266,12 +313,15 @@ function targetsFor(ids: ReturnType<typeof storageIds>) {
         lockRetention: true,
         lockStorageClass: false,
         lockDbmsSizing: true,
+        lockDatabaseEncoding: true,
       },
       select: {
         // AWS object storage...
         ...entry(ids.uploads, AwsS3({region: 'us-east-1'})),
         // ...+ an Azure database
         ...entry(ids.dbms, AzurePostgresDbms({skuName: 'Standard_D2ds_v5'})),
+        orders: AzurePostgresDatabase({}),
+        audit: AzurePostgresDatabase({}),
       },
     },
   };
@@ -289,7 +339,7 @@ async function main(): Promise<void> {
   const mode = readDeployMode();
 
   const targets = targetsFor(storageIds(ownerId));
-  const provider = readProvider(targets);
+  const provider = readProvider(targets, 'azure');
   if (dryRun) {
     console.log(`PROVIDER=${String(provider)}`);
   }
@@ -298,7 +348,6 @@ async function main(): Promise<void> {
   const liveSystem = fractal
     .specialize()
     .withFolders(['invoices', 'exports'])
-    .withDatabases(['orders', 'audit'])
     .toLiveSystem({
       name: 'acme-storage',
       environment: {

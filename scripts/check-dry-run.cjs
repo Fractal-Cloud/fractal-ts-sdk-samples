@@ -3,7 +3,9 @@
 // An unlisted provider must fail with a `deploy failed:` line. The sample runs
 // with NO credentials in its environment. Optional arguments limit the samples.
 'use strict';
-const {samples, manifest, runSample, fail} = require('./lib.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+const {ROOT, samples, manifest, runSample, fail} = require('./lib.cjs');
 
 const only = process.argv.slice(2);
 const errors = [];
@@ -29,15 +31,20 @@ for (const sample of samples().filter(
     if (!ok) {
       errors.push(`${sample} ${provider}: ${r.stderr.trim().slice(0, 300)}`);
     }
-    // The bridge shim (the old evergreen runs build/src/<provider>.js and
-    // picks the provider by file name) must target its own provider whatever
-    // PROVIDER holds: unset, or set to a different provider. Its output must
-    // equal index.js run for that provider.
+    // A bridge shim, where one still exists (the old evergreen runs
+    // build/src/<provider>.js and picks the provider by file name), must target
+    // its own provider whatever PROVIDER holds: unset, or set to a different
+    // provider. Its output must equal index.js run for that provider.
+    const hasShim = fs.existsSync(
+      path.join(ROOT, sample, 'build', 'src', `${provider}.js`),
+    );
     const other = manifest(sample).providers.find(p => p !== provider);
-    for (const [label, shimEnv] of [
-      ['PROVIDER unset', {DRY_RUN: '1'}],
-      [`PROVIDER=${other}`, {DRY_RUN: '1', PROVIDER: other}],
-    ]) {
+    for (const [label, shimEnv] of hasShim
+      ? [
+          ['PROVIDER unset', {DRY_RUN: '1'}],
+          [`PROVIDER=${other}`, {DRY_RUN: '1', PROVIDER: other}],
+        ]
+      : []) {
       const s = runSample(sample, `${provider}.js`, shimEnv);
       const same =
         s.status === 0 &&

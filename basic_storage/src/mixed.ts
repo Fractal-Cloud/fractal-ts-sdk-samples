@@ -1,7 +1,7 @@
-// Bridge shim: the current evergreen tier3-sdk-ts.yml runs build/src/<provider>.js
-// and picks the provider by file name, so this file forces its own provider.
-// Remove it once evergreen's E1 to E3 change (run build/src/index.js with
-// PROVIDER) lands.
+// Bridge shim, no longer needed: evergreen tier3-sdk-ts.yml now reads
+// fractalSample.providers and runs build/src/index.js with PROVIDER. This file
+// forces its own provider and goes in a later cleanup, together with the
+// shim rule in scripts/check-structure.cjs.
 // require, not import: an import is hoisted above the assignment.
 process.env['PROVIDER'] = 'mixed';
 require('./index');
