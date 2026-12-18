@@ -23,6 +23,8 @@ function runAgainstStub(sample, url) {
       ],
       {
         cwd: path.join(ROOT, sample),
+        // A hang (SDK retry, wait mode) must fail the check, not stall CI.
+        timeout: 60000,
         env: {
           PATH: process.env.PATH ?? '',
           STUB_URL: url,
@@ -43,6 +45,17 @@ function runAgainstStub(sample, url) {
 async function main() {
   const {server, url} = await start();
   const errors = [];
+  try {
+    await checkAll(url, errors);
+  } finally {
+    server.close();
+  }
+  if (errors.length > 0) {
+    fail(errors);
+  }
+}
+
+async function checkAll(url, errors) {
   for (const sample of samples()) {
     const r = await runAgainstStub(sample, url);
     const out = r.stdout + r.stderr;
@@ -66,14 +79,14 @@ async function main() {
     }
     const first = r.stderr.trim().split('\n')[0].slice(0, 200);
     console.log(
-      `${problems.length === 0 ? 'ok  ' : 'FAIL'} ${sample}: stub 403 -> exit ${r.status}; ${first}`,
+      `${problems.length === 0 ? 'ok  ' : 'FAIL'} ${sample}: ` +
+        `stub 403 -> exit ${r.status}; ${first}`,
     );
     errors.push(...problems.map(p => `${sample}: ${p}`));
   }
-  server.close();
-  if (errors.length > 0) {
-    fail(errors);
-  }
 }
 
-main();
+main().catch(error => {
+  console.error('FAIL: ' + (error instanceof Error ? error.message : error));
+  process.exit(1);
+});

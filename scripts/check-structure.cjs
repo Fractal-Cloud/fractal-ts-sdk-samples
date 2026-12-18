@@ -15,8 +15,24 @@ const {
   fail,
 } = require('./lib.cjs');
 
-// A bridge shim: comments, then the single line `import './index';`.
-const SHIM = /^(\s*\/\/[^\n]*\n)*\s*import '\.\/index';\s*$/;
+/**
+ * A bridge shim: comments, then exactly two statements: force the provider the
+ * file is named after, then load ./index (require, not import: an import is
+ * hoisted above the assignment). The current evergreen workflow runs
+ * build/src/<provider>.js and picks the provider by file name, so a shim that
+ * did not set it would run whatever PROVIDER is, defaulting to azure.
+ */
+function isShim(body, provider) {
+  const code = body
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l !== '' && !l.startsWith('//'));
+  return (
+    code.length === 2 &&
+    code[0] === `process.env['PROVIDER'] = '${provider}';` &&
+    code[1] === "require('./index');"
+  );
+}
 const SECRET_PATTERNS = [
   // A PEM header followed by key material. A header alone is documentation.
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[A-Za-z0-9+/=\s]{200,}-----END/,
@@ -44,7 +60,8 @@ const errors = [];
 const unmigrated = allSamples().filter(s => !samples().includes(s));
 if (unmigrated.length > 0) {
   console.log(
-    `notice: not yet on the new layout (no fractalSample manifest), skipped: ${unmigrated.join(', ')}`,
+    'notice: not yet on the new layout (no fractalSample manifest), ' +
+      `skipped: ${unmigrated.join(', ')}`,
   );
 }
 for (const sample of samples()) {
@@ -67,21 +84,25 @@ for (const sample of samples()) {
   if (!fs.existsSync(path.join(srcDir, 'index.ts'))) {
     errors.push(`${sample}: src/index.ts is missing`);
   }
+  // Until evergreen's E1 to E3 change lands, every listed provider needs a
+  // shim, whatever the sample's layout.
+  for (const provider of m.providers) {
+    const file = path.join(srcDir, `${provider}.ts`);
+    if (!fs.existsSync(file)) {
+      errors.push(`${sample}: src/${provider}.ts (bridge shim) is missing`);
+    } else if (!isShim(fs.readFileSync(file, 'utf8'), provider)) {
+      errors.push(
+        `${sample}: src/${provider}.ts must set PROVIDER to '${provider}' ` +
+          "and then require('./index'), nothing else",
+      );
+    }
+  }
   if (!EXTENSIVE_SAMPLES.has(sample)) {
     for (const f of fs.readdirSync(srcDir)) {
-      if (f === 'index.ts') {
-        continue;
-      }
-      const provider = f.replace(/\.ts$/, '');
-      const isFile = fs.statSync(path.join(srcDir, f)).isFile();
-      const body = isFile ? fs.readFileSync(path.join(srcDir, f), 'utf8') : '';
-      if (
-        !f.endsWith('.ts') ||
-        !m.providers.includes(provider) ||
-        !SHIM.test(body)
-      ) {
+      if (f !== 'index.ts' && !m.providers.includes(f.replace(/\.ts$/, ''))) {
         errors.push(
-          `${sample}: src/${f} is not allowed. A single-file sample has src/index.ts plus bridge shims ("import './index';") named after a listed provider`,
+          `${sample}: src/${f} is not allowed. A single-file sample has ` +
+            'src/index.ts plus one bridge shim per listed provider',
         );
       }
     }
@@ -106,7 +127,8 @@ for (const file of walk(ROOT)) {
     }
   }
 }
-// Relative markdown links in docs/ and in migrated samples' README must resolve.
+// Relative markdown links in docs/ and in migrated samples' README must
+// resolve.
 const mdFiles = [
   ...fs
     .readdirSync(path.join(ROOT, 'docs'))

@@ -1,4 +1,5 @@
-// `npm run lint` in every sample. Each sample keeps its own eslint.config.js and
+// `npm run lint` in every sample. Each sample keeps its own eslint.config.js
+// and
 // .prettierrc.js (gts); moving them to the repo root is deferred. Optional
 // arguments limit it to the named samples. Needs `npm ci` in each sample first.
 'use strict';

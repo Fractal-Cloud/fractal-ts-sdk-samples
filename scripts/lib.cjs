@@ -10,7 +10,10 @@ const ROOT = path.resolve(__dirname, '..');
 // of one: basic_iaas is the multi-file reference.
 const EXTENSIVE_SAMPLES = new Set(['basic_iaas']);
 
-/** Every top-level folder with a package.json and a src/ (what evergreen sweeps). */
+/**
+ * Every top-level folder with a package.json and a src/ (what evergreen
+ * sweeps).
+ */
 function allSamples() {
   return fs
     .readdirSync(ROOT, {withFileTypes: true})
@@ -47,7 +50,8 @@ function manifest(sample) {
 
 /**
  * Run one entry of a compiled sample with a minimal environment: PATH plus what
- * the caller passes. The parent's environment is NOT inherited, so no credential
+ * the caller passes. The parent's environment is NOT inherited, so no
+ * credential
  * can reach the sample from the machine running the checks.
  */
 function runSample(sample, entry, env) {

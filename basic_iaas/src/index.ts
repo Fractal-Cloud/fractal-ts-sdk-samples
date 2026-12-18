@@ -35,6 +35,7 @@ import {exitOnFailure} from './failure';
 import {authorFractal} from './fractal';
 import {PROVIDERS, Provider, targets} from './providers';
 import {isDryRun, readDeployMode, readOwnerId, required} from './settings';
+
 function readProvider(): Provider {
   const value = process.env['PROVIDER'] ?? 'azure';
   const provider = PROVIDERS.find(p => p === value);
@@ -47,7 +48,11 @@ function readProvider(): Provider {
 }
 
 async function main(): Promise<void> {
-  const target = targets[readProvider()];
+  const provider = readProvider();
+  if (isDryRun()) {
+    console.log(`PROVIDER=${provider}`);
+  }
+  const target = targets[provider];
   // Everything the run needs is read and validated before the first network
   // call, so a bad setting never leaves a half-registered blueprint behind.
   const ownerId = readOwnerId();

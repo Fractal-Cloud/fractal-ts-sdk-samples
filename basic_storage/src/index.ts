@@ -49,16 +49,19 @@ import {
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
-const PROVIDERS = ['azure', 'gcp', 'mixed'];
-
-function readProvider(): string {
+/**
+ * The provider named by PROVIDER. The supported list is the key set of the
+ * targets map itself (see targetsFor), so it cannot drift from it.
+ */
+function readProvider<T extends object>(targets: T): keyof T {
   const value = process.env['PROVIDER'] ?? 'azure';
-  if (!PROVIDERS.includes(value)) {
+  const supported = Object.keys(targets);
+  if (!supported.includes(value)) {
     throw new Error(
-      `Unsupported PROVIDER '${value}'. Supported: ${PROVIDERS.join(', ')}.`,
+      `Unsupported PROVIDER '${value}'. Supported: ${supported.join(', ')}.`,
     );
   }
-  return value;
+  return value as keyof T;
 }
 
 function required(name: string): string {
@@ -152,7 +155,9 @@ function authorFractal(
   const ids = storageIds(ownerId);
   return createFractal({
     id: posture.id,
-    version: {major: 1, minor: 1, patch: 0},
+    // 1.2.0: the component ids changed (owner-derived suffix), so this is not
+    // the blueprint an owner may have registered as 1.1.0.
+    version: {major: 1, minor: 2, patch: 0},
     description: 'Governed storage: an uploads bucket + a relational database.',
     boundedContextId: {
       ownerType: 'Personal',
@@ -275,7 +280,6 @@ function targetsFor(ids: ReturnType<typeof storageIds>) {
 // ── Run ──────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  const provider = readProvider() as keyof ReturnType<typeof targetsFor>;
   const dryRun = process.env['DRY_RUN'] === '1';
   // Everything the run needs is read and validated before the first network
   // call, so a bad setting never leaves a half-registered blueprint behind.
@@ -284,7 +288,12 @@ async function main(): Promise<void> {
     : required('OWNER_ID');
   const mode = readDeployMode();
 
-  const target = targetsFor(storageIds(ownerId))[provider];
+  const targets = targetsFor(storageIds(ownerId));
+  const provider = readProvider(targets);
+  if (dryRun) {
+    console.log(`PROVIDER=${String(provider)}`);
+  }
+  const target = targets[provider];
   const fractal = authorFractal(ownerId, target.posture);
   const liveSystem = fractal
     .specialize()

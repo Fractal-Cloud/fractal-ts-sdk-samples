@@ -2,7 +2,8 @@
 // can be global (storage accounts, buckets, database servers, namespaces, ...).
 // The component list comes from each sample's own DRY_RUN output, so it is the
 // real Live System, per provider. Prints the whole id namespace so a reviewer
-// sees it in one place. (A sample's ids for these components also carry a suffix
+// sees it in one place. (A sample's ids for these components also carry a
+// suffix
 // derived from the owner id, so two owners never share a name; this check is
 // about two SAMPLES sharing one.)
 'use strict';
