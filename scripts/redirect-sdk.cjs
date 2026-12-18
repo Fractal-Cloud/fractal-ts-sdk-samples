@@ -5,7 +5,10 @@ const Module = require('node:module');
 const origLoad = Module._load;
 Module._load = function (request, parent, isMain) {
   const mod = origLoad.apply(this, arguments);
-  if (request === '@fractal_cloud/sdk/model' || request === '@fractal_cloud/sdk') {
+  if (
+    request === '@fractal_cloud/sdk/model' ||
+    request === '@fractal_cloud/sdk'
+  ) {
     const wrapped = Object.create(null);
     for (const k of Object.keys(mod)) {
       if (k === 'createFractalCloudClient') {
@@ -15,7 +18,8 @@ Module._load = function (request, parent, isMain) {
     }
     Object.defineProperty(wrapped, 'createFractalCloudClient', {
       enumerable: true,
-      value: cfg => mod.createFractalCloudClient({...cfg, baseUrl: process.env.STUB_URL}),
+      value: cfg =>
+        mod.createFractalCloudClient({...cfg, baseUrl: process.env.STUB_URL}),
     });
     return wrapped;
   }

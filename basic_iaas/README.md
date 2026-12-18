@@ -1,6 +1,8 @@
 # basic_iaas
 
-Demonstrates a cloud-agnostic IaaS workload using the Fractal Cloud TypeScript SDK. The same blueprint deploys on **AWS, Azure, GCP, OCI, or Hetzner** — pick the target provider at runtime with a single environment variable. The vendor is named only when offers are selected; the Fractal changes only where an offer cannot enforce one of its guardrails (the network range on GCP, below).
+The **multi-file reference sample**. One cloud-agnostic Fractal (a virtual network, a subnet, a security group and two VMs, with a web-to-api traffic rule) deployed to **Azure, AWS, GCP, OCI or Hetzner**. Every other sample in this repository is a single `src/index.ts`; this one is split into files so you can see where each responsibility lives. It is also the only sample that covers OCI and Hetzner.
+
+Built on `@fractal_cloud/sdk` 3.2.0 (exact pin; the lockfile is the truth).
 
 ## What it provisions
 
@@ -14,116 +16,70 @@ SecurityGroup   (web-sg)
     └── both VMs are members via membership links
 ```
 
-All structure — CIDR guardrails, ingress rules, dependencies, and the
-`web-server → api-server` traffic-rule link on port 8080 — is declared once in
-`fractal.ts`. It is carried into every provider's live system automatically: the
-agent derives the managed security-group rules from the link settings. No
-per-provider rule configuration is needed.
+All structure (CIDR guardrails, ingress rules, dependencies and the `web-server → api-server` link on port 8080) is declared once, in `fractal.ts`, and carried into every provider's Live System. The agent derives the managed security-group rules from the link settings, so no per-provider rule configuration is needed.
 
-### Network range on GCP
-
-A custom-mode GCP VPC has no address range of its own: its subnets carry the
-ranges. Building a LiveSystem refuses a guardrail its offer cannot enforce, so
-`gcp.ts` authors the Fractal without the network range
-(`authorFractal({id: 'basic-iaas-gcp', lockNetworkCidr: false})`), a Fractal of
-its own. The subnet range stays locked on every cloud.
-
-## Project layout
+## Layout
 
 ```
 src/
-  fractal.ts   # Cloud-agnostic blueprint — ALL structure + guardrails.
-               #   Abstract Components only (VirtualNetwork, Subnet,
-               #   SecurityGroup, VirtualMachine). No vendor, no offer.
-  aws.ts       # Self-contained AWS entrypoint — copy and run
-  azure.ts     # Self-contained Azure entrypoint — copy and run
-  gcp.ts       # Self-contained GCP entrypoint — copy and run
-  oci.ts       # Self-contained OCI entrypoint — copy and run
-  hetzner.ts   # Self-contained Hetzner entrypoint — copy and run
+  index.ts          entry (evergreen runs build/src/index.js): pick the provider, build, deploy
+  fractal.ts        the cloud-agnostic blueprint: ALL structure and guardrails.
+                    Abstract Components only. No vendor, no offer.
+  posture.ts        the guardrail switches a provider's offers can honor
+  target.ts         the shape of a provider file: { posture, select, requiredEnv? }
+  settings.ts       reading and validating the environment (before any network call)
+  providers/
+    azure.ts aws.ts gcp.ts oci.ts hetzner.ts
+                    one `select` map each: the ONLY place a vendor is named
+    index.ts        the provider table
+  deploy.ts         the shared run: LIVE_SYSTEM_ID, DRY_RUN, register blueprint, deploy
+  failure.ts        the `deploy failed:` handler (never prints credentials or stacks)
+  azure.ts aws.ts gcp.ts
+                    one-line bridge shims for the current evergreen workflow; removed
+                    once evergreen runs build/src/index.js
 ```
 
-Each `src/<cloud>.ts` is a self-contained, runnable entrypoint. It specializes
-the Fractal, then builds the LiveSystem by per-component OFFER SELECTION (the
-inline `select` map) and runs deploy(). Pick a cloud by copying and running its
-file — there is no provider dispatch.
+Each `providers/<cloud>.ts` maps every blueprint component id to a concrete Offer (`AwsVpc`, `AzureVnet`, `Ec2Instance`, ...) plus that offer's vendor configuration (instance type, VM size, machine type, shape, ...). The compiler checks that each selected offer satisfies the Component in its slot; because `Target.select` is typed loosely, a mismatch is reported where the map is passed to `toLiveSystem` in `src/index.ts`, not in the provider file. To retarget a component, change one line in one provider file.
 
-`fractal.ts` is the source of truth for all structural decisions (dependencies,
-traffic rules, security rules, CIDR/ingress guardrails). The per-cloud entrypoint
-is the only place a vendor is named: it maps each blueprint component id to a
-concrete Offer (`AwsVpc`, `AzureVnet`, `Ec2Instance`, …) plus that offer's vendor
-config. The compiler enforces that each selected offer satisfies the Component in
-its slot. To retarget a component to another vendor, swap one line in the
-`select` map.
+### Network range on GCP
 
-## Selecting a provider
-
-Pick a provider by running its entrypoint: `aws.js` · `azure.js` · `gcp.js` · `oci.js` · `hetzner.js`
-
-```bash
-node build/src/azure.js
-```
-
-Offer config (amiId, vmSize, machineType, shape, serverType, …) is supplied as
-literals in the `select` map of each per-cloud entrypoint — edit that map to
-change vendor parameters.
-
-## Quick start
-
-```bash
-cp .sample.env .env   # then fill in the blanks
-./deploy.sh           # builds and deploys the default target (aws)
-./deploy.sh azure     # ...or any other target
-```
-
-`deploy.sh` loads `.env` (variables already exported in the shell win, so CI can
-inject secrets without a file), then runs `npm install`, `npm run compile` and
-`node build/src/<target>.js`, propagating its exit code. `.sample.env` lists every
-variable this sample reads, with the required ones left blank. Targets: `aws` `azure` `gcp` `oci` `hetzner`.
+A custom-mode GCP VPC has no address range of its own: its subnets carry the ranges. Building a Live System refuses a guardrail its offer cannot enforce, so `providers/gcp.ts` authors the Fractal without the network range (`{id: 'basic-iaas-gcp', lockNetworkCidr: false}`), a Fractal of its own. The subnet range stays locked on every cloud.
 
 ## Environment variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `SERVICE_ACCOUNT_ID` | yes | Fractal Cloud service account ID |
-| `SERVICE_ACCOUNT_SECRET` | yes | Fractal Cloud service account secret |
-| `OWNER_ID` | yes | UUID of the Fractal Cloud owner |
-| `ENVIRONMENT_NAME` | no | Target environment name (default: `dev`) |
-| `BC_NAME` | no | Bounded-context name (default: `wizard`) |
-| `OCI_COMPARTMENT_ID` | only for `oci.ts` | OCI compartment OCID for the security list |
-
-Pick a provider by running its entrypoint (`aws.js` · `azure.js` · `gcp.js` · `oci.js` · `hetzner.js`) — there is no provider-selection environment variable.
+| `PROVIDER` | no | `azure` (default), `aws`, `gcp`, `oci`, `hetzner` |
+| `SERVICE_ACCOUNT_ID` | yes (deploy) | Fractal Cloud service account id |
+| `SERVICE_ACCOUNT_SECRET` | yes (deploy) | Fractal Cloud service account secret |
+| `OWNER_ID` | yes (deploy) | UUID of the Fractal Cloud owner |
+| `ENVIRONMENT_NAME` | no | Target environment name (default `dev`) |
+| `BC_NAME` | no | Bounded-context name (default `wizard`) |
+| `OCI_COMPARTMENT_ID` | `oci`, deploy | OCI compartment OCID for the security list (checked before any network call) |
+| `DEPLOY_MODE` | no | `wait` (default) or `fire-and-forget` |
+| `DRY_RUN` | no | `1`: build and print the Live System, then exit 0. Reads no credentials, makes no network call. |
 
 ## Running
 
+Node 22 or newer.
+
 ```bash
-npm install
+npm ci
 npm run compile
+
+# Check the blueprint and a provider's offers without credentials or network
+DRY_RUN=1 PROVIDER=aws node build/src/index.js
+
+# Deploy
+export SERVICE_ACCOUNT_ID=<id> SERVICE_ACCOUNT_SECRET=<secret> OWNER_ID=<uuid>
+PROVIDER=azure node build/src/index.js
 ```
 
-Set the variables above, then run:
+The sample prints `LIVE_SYSTEM_ID=<ownerType>/<ownerId>/<bc>/<name>` before submitting, deploys in `wait` mode (it blocks until the Live System is Active) and exits non-zero with a `deploy failed: <reason>` line on failure.
 
-```bash
-export SERVICE_ACCOUNT_ID=<id>
-export SERVICE_ACCOUNT_SECRET=<secret>
-export OWNER_ID=<uuid>
-
-node build/src/aws.js      # deploy on AWS
-node build/src/azure.js    # deploy on Azure
-node build/src/gcp.js      # deploy on GCP
-node build/src/hetzner.js  # deploy on Hetzner
-
-# OCI — set the compartment OCID first
-export OCI_COMPARTMENT_ID=ocid1.compartment...
-node build/src/oci.js      # deploy on OCI
-```
-
-The sample deploys in `wait` mode — it blocks until the live system is Active
-(or exits non-zero on failure).
-
-## Lint and type-check
+## Lint
 
 ```bash
 npm run lint   # check
 npm run fix    # auto-format
 ```
-</content>

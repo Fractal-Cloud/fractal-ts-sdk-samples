@@ -1,10 +1,10 @@
-docs
 build
 node_modules
 .idea
 .DS_Store
 secret.txt
 
-# Local credentials — .sample.env is the committed template, .env never is.
+# Local credentials: .env never is committed. (Samples not yet migrated to the
+# single-file layout still ship a committed .sample.env template.)
 .env
 .env.*

@@ -273,7 +273,7 @@ does not answer on 443, are two different failures with two different fixes.
 
 ---
 
-See also: [`basic_container_platform/README.md`](./README.md) for what atom mode
+See also: [`basic_container_platform/README.md`](../basic_container_platform/README.md) for what atom mode
 is, and [`governed_network_container_platform`](../governed_network_container_platform)
 for molecule mode, where providing the agent's path is the platform's job rather
 than yours — with one AWS caveat that sample's README is precise about, and which

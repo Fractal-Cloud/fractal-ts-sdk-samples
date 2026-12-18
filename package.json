@@ -1,0 +1,19 @@
+{
+  "name": "fractal-ts-sdk-samples",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Repo tooling only: runs lint and the scripts/ checks across the samples. It has no dependencies; each sample is its own package and evergreen never installs this one.",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "samples:build": "node scripts/build-samples.cjs",
+    "lint": "node scripts/lint-samples.cjs",
+    "check:structure": "node scripts/check-structure.cjs",
+    "check:dry-run": "node scripts/check-dry-run.cjs",
+    "check:ids": "node scripts/check-unique-ids.cjs",
+    "check:errors": "node scripts/check-error-handler.cjs",
+    "check": "npm run check:structure && npm run check:dry-run && npm run check:ids && npm run check:errors"
+  }
+}

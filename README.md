@@ -30,7 +30,7 @@ responsibility**, not a difference in capability — both can run a private clus
    blueprint brings its own `VirtualNetwork`, `Subnet` and `SecurityGroup`. You
    own the topology, and with it you own making the cluster work with the agent.
 3. **Discharging that responsibility —
-   [`basic_container_platform/PRIVATE_CLUSTER.md`](./basic_container_platform/PRIVATE_CLUSTER.md).**
+   [`docs/private-cluster.md`](./docs/private-cluster.md).**
    How an author composes the atoms for a private cluster in their own network,
    what each atom contributes, which atoms do **not** exist today (peering, routes
    and name resolution have none), where the reconciling agent actually sits, and
