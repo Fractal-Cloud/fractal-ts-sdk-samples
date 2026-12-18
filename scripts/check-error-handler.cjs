@@ -14,6 +14,13 @@ const CLIENT_SECRET = 'stub-client-secret-ZZtop9876543210';
 const AZURE_ID = '11111111-1111-1111-1111-111111111111';
 const AZURE_SECRET = 'stub-azure-sp-secret-QQwerty0246813579';
 
+// Settings a sample's default provider requires before its first network
+// call. Synthetic values: the stub answers 403 whatever they are.
+const SAMPLE_ENV = {
+  basic_mysql: {GCP_NETWORK_NAME: 'stub-network'},
+  basic_onprem_openshift: {LB_POOL_ADDRESSES: '192.168.10.240/28'},
+};
+
 function runAgainstStub(sample, url) {
   return new Promise(resolve => {
     const child = spawn(
@@ -41,6 +48,7 @@ function runAgainstStub(sample, url) {
           AZURE_OPERATIONAL_SUBSCRIPTION_ID: AZURE_ID,
           AZURE_SP_CLIENT_ID: AZURE_ID,
           AZURE_SP_CLIENT_SECRET: AZURE_SECRET,
+          ...SAMPLE_ENV[sample],
         },
       },
     );

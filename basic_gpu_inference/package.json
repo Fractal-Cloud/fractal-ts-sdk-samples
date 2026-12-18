@@ -1,21 +1,16 @@
 {
   "name": "basic-gpu-inference",
   "version": "0.0.1",
-  "description": "Fractal + GCP Live System sample — a GPU VM that serves a self-hosted LLM (vLLM + Qwen2.5-32B) as an OpenAI-compatible endpoint",
-  "files": [
-    "build/src"
-  ],
+  "private": true,
+  "description": "Fractal + GCP Live System sample: a GPU VM self-hosting vLLM, a results bucket and an external AI service",
   "license": "AGPL-3.0-only",
   "scripts": {
     "lint": "gts lint",
-    "clean": "gts clean",
-    "compile": "node node_modules/typescript7/bin/tsc",
-    "deploy": "npm run compile && node build/src/gcp.js",
-    "destroy": "npm run compile && node build/src/destroy.js",
     "fix": "gts fix",
-    "prepare": "npm run compile",
-    "pretest": "npm run compile",
-    "posttest": "npm run lint"
+    "compile": "node node_modules/typescript7/bin/tsc"
+  },
+  "dependencies": {
+    "@fractal_cloud/sdk": "3.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
@@ -23,10 +18,11 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript7": "npm:typescript@^7.0.2"
   },
-  "dependencies": {
-    "@fractal_cloud/sdk": "^2.13.1"
-  },
   "overrides": {
     "tmp": "^0.2.7"
+  },
+  "fractalSample": {
+    "providers": ["gcp"],
+    "default": "gcp"
   }
 }

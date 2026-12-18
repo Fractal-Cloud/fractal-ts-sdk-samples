@@ -1,22 +1,16 @@
 {
   "name": "basic-big-data",
   "version": "0.0.1",
-  "description": "Fractal + Live System sample — BigData domain (Databricks workspace + cluster + job + MLflow)",
-  "files": [
-    "build/src"
-  ],
+  "private": true,
+  "description": "Fractal + Live System sample: governed big data platform (Databricks workspace, cluster, ETL job, MLflow, data lake)",
   "license": "AGPL-3.0-only",
   "scripts": {
     "lint": "gts lint",
-    "clean": "gts clean",
-    "compile": "node node_modules/typescript7/bin/tsc",
     "fix": "gts fix",
-    "prepare": "npm run compile",
-    "pretest": "npm run compile",
-    "posttest": "npm run lint"
+    "compile": "node node_modules/typescript7/bin/tsc"
   },
   "dependencies": {
-    "@fractal_cloud/sdk": "^2.13.1"
+    "@fractal_cloud/sdk": "3.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
@@ -26,5 +20,9 @@
   },
   "overrides": {
     "tmp": "^0.2.7"
+  },
+  "fractalSample": {
+    "providers": ["azure", "aws", "gcp"],
+    "default": "azure"
   }
 }

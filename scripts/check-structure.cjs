@@ -84,13 +84,16 @@ for (const sample of samples()) {
   if (!fs.existsSync(path.join(srcDir, 'index.ts'))) {
     errors.push(`${sample}: src/index.ts is missing`);
   }
-  // Until evergreen's E1 to E3 change lands, every listed provider needs a
-  // shim, whatever the sample's layout.
+  // Evergreen now reads fractalSample.providers and runs build/src/index.js,
+  // so a sample needs no bridge shim. A sample that still has a src/<p>.ts for
+  // a listed provider (the U1 samples, until their shims are removed) must
+  // keep it a valid shim; one that has none is not asked for any.
   for (const provider of m.providers) {
     const file = path.join(srcDir, `${provider}.ts`);
-    if (!fs.existsSync(file)) {
-      errors.push(`${sample}: src/${provider}.ts (bridge shim) is missing`);
-    } else if (!isShim(fs.readFileSync(file, 'utf8'), provider)) {
+    if (
+      fs.existsSync(file) &&
+      !isShim(fs.readFileSync(file, 'utf8'), provider)
+    ) {
       errors.push(
         `${sample}: src/${provider}.ts must set PROVIDER to '${provider}' ` +
           "and then require('./index'), nothing else",

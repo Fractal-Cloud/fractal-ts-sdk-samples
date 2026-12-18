@@ -22,7 +22,7 @@
     "tmp": "^0.2.7"
   },
   "fractalSample": {
-    "providers": ["azure", "gcp", "mixed"],
+    "providers": ["azure", "gcp", "aws", "mixed"],
     "default": "azure"
   }
 }
