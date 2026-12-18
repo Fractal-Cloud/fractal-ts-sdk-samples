@@ -1,16 +1,16 @@
 {
   "name": "app-with-identity",
   "version": "0.0.1",
-  "description": "Fractal Live System sample — a Workload behind an IdentityProvider (AWS Cognito / Azure Entra External ID) with a relational database, cross-cloud",
+  "private": true,
+  "description": "Fractal + Live System sample: a Workload behind an IdentityProvider (AWS Cognito / Azure Entra External ID) with a relational database",
   "license": "AGPL-3.0-only",
   "scripts": {
     "lint": "gts lint",
-    "clean": "gts clean",
-    "compile": "node node_modules/typescript7/bin/tsc",
     "fix": "gts fix",
-    "prepare": "npm run compile",
-    "pretest": "npm run compile",
-    "posttest": "npm run lint"
+    "compile": "node node_modules/typescript7/bin/tsc"
+  },
+  "dependencies": {
+    "@fractal_cloud/sdk": "3.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
@@ -18,10 +18,11 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript7": "npm:typescript@^7.0.2"
   },
-  "dependencies": {
-    "@fractal_cloud/sdk": "^2.13.1"
-  },
   "overrides": {
     "tmp": "^0.2.7"
+  },
+  "fractalSample": {
+    "providers": ["azure", "aws", "mixed"],
+    "default": "azure"
   }
 }

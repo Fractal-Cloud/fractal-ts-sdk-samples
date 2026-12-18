@@ -1,16 +1,5 @@
 {
-  "extends": "./node_modules/gts/tsconfig-google.json",
-  "compilerOptions": {
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
-    "rootDir": ".",
-    "outDir": "build",
-    "declaration": false,
-    "composite": false,
-    "types": ["node"],
-    "noUnusedLocals": true
-  },
-  "include": [
-    "src/**/*.ts"
-  ]
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {"rootDir": ".", "outDir": "build"},
+  "include": ["src/**/*.ts"]
 }

@@ -11,6 +11,8 @@ const {start} = require('./stub-api.cjs');
 // they leak.
 const CLIENT_ID = 'stub-client-id-0123456789';
 const CLIENT_SECRET = 'stub-client-secret-ZZtop9876543210';
+const AZURE_ID = '11111111-1111-1111-1111-111111111111';
+const AZURE_SECRET = 'stub-azure-sp-secret-QQwerty0246813579';
 
 function runAgainstStub(sample, url) {
   return new Promise(resolve => {
@@ -31,6 +33,14 @@ function runAgainstStub(sample, url) {
           OWNER_ID: '00000000-0000-0000-0000-000000000000',
           SERVICE_ACCOUNT_ID: CLIENT_ID,
           SERVICE_ACCOUNT_SECRET: CLIENT_SECRET,
+          // basic_environment requires its Azure settings before the first
+          // network call. Synthetic values, shared with every sample (the
+          // others ignore them).
+          AZURE_TENANT_ID: AZURE_ID,
+          AZURE_MANAGEMENT_SUBSCRIPTION_ID: AZURE_ID,
+          AZURE_OPERATIONAL_SUBSCRIPTION_ID: AZURE_ID,
+          AZURE_SP_CLIENT_ID: AZURE_ID,
+          AZURE_SP_CLIENT_SECRET: AZURE_SECRET,
         },
       },
     );
@@ -69,7 +79,13 @@ async function checkAll(url, errors) {
     if (!/status=403/.test(r.stderr)) {
       problems.push('status=403 not reported');
     }
-    for (const leak of [CLIENT_SECRET, CLIENT_ID, 'Bearer ', 'Basic ']) {
+    for (const leak of [
+      CLIENT_SECRET,
+      CLIENT_ID,
+      AZURE_SECRET,
+      'Bearer ',
+      'Basic ',
+    ]) {
       if (out.includes(leak)) {
         problems.push('output contains a credential or Authorization value');
       }
