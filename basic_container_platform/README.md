@@ -21,7 +21,7 @@ subnet to sit in. What comes with it is that **you own making the cluster work
 with the agent**. The agent needs a network path to the cluster's API server, and
 in atom mode the blueprint author provides it — your peering, your routing, your
 DNS. A private control plane is entirely available on that basis:
-[**PRIVATE_CLUSTER.md**](./PRIVATE_CLUSTER.md) is the concrete per-cloud procedure,
+[**docs/private-cluster.md**](../docs/private-cluster.md) is the concrete per-cloud procedure,
 including where the agent actually sits so you know what you are peering to.
 
 **Pick molecule** when the environment's governed network is the one you are

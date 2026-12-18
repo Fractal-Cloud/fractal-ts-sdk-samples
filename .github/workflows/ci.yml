@@ -1,0 +1,46 @@
+name: CI
+
+# No secrets and no cloud calls: every sample is compiled, linted and run with
+# DRY_RUN=1, which builds the blueprint and the Live System (including the
+# offers' pre-deploy refusals) without reading a credential or opening a socket
+# to Fractal Cloud. The error handler is proven against a local stub API.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same ref supersedes a running check.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Actions are pinned to a commit SHA (comment: the release it is).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # npm ci runs dependency lifecycle scripts: leave no token in .git/config.
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # What evergreen does per sample: npm ci, then npm run compile.
+      - name: Install and compile every sample
+        run: node scripts/build-samples.cjs
+      - name: Lint every sample
+        run: node scripts/lint-samples.cjs
+      - name: Layout rules, relative links, script syntax
+        run: node scripts/check-structure.cjs
+      - name: DRY_RUN for every listed provider
+        run: node scripts/check-dry-run.cjs
+      - name: Unique ids for globally named components
+        run: node scripts/check-unique-ids.cjs
+      - name: Error handler against a stub 403
+        run: node scripts/check-error-handler.cjs

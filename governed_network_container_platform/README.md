@@ -56,7 +56,7 @@ routing between the agent and it.
 The one rule underneath all of it: the agent needs a network path to the cluster's
 API server — a route to it, and resolution of its name. In molecule mode
 providing that is the platform's job. In atom mode the blueprint author provides it;
-[`basic_container_platform/PRIVATE_CLUSTER.md`](../basic_container_platform/PRIVATE_CLUSTER.md)
+[`docs/private-cluster.md`](../docs/private-cluster.md)
 is the per-cloud procedure for doing so.
 
 ## What it provisions
