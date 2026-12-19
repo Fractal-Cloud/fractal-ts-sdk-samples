@@ -73,6 +73,9 @@ for (const sample of samples()) {
   if (!m.providers.includes(m.default)) {
     errors.push(`${sample}: fractalSample.default is not a listed provider`);
   }
+  if (m.sweep !== undefined && typeof m.sweep !== 'boolean') {
+    errors.push(`${sample}: fractalSample.sweep must be absent or a boolean`);
+  }
   if (!fs.existsSync(path.join(ROOT, sample, 'package-lock.json'))) {
     errors.push(`${sample}: package-lock.json is missing`);
   }
@@ -113,6 +116,66 @@ for (const sample of samples()) {
   for (const name of LEFTOVERS) {
     if (fs.existsSync(path.join(ROOT, sample, name))) {
       errors.push(`${sample}: leftover ${name}`);
+    }
+  }
+}
+// The README provider matrix must equal every manifest: the providers, and
+// the default (bold in a cloud column, "(default)" in the other column when it
+// lists several names).
+const CLOUD_COLUMNS = ['aws', 'azure', 'gcp', 'oci', 'hetzner'];
+const readmeBody = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+const matrixStart = readmeBody.indexOf('### Provider matrix');
+if (matrixStart < 0) {
+  errors.push('README.md: no "### Provider matrix" section');
+} else {
+  const rows = new Map();
+  for (const line of readmeBody.slice(matrixStart).split('\n').slice(1)) {
+    if (line.startsWith('#')) {
+      break;
+    }
+    const m = /^\| `([a-z0-9_]+)` \|(.*)\|\s*$/.exec(line);
+    if (m) {
+      rows.set(m[1], m[2].split('|').map(c => c.trim()));
+    }
+  }
+  for (const sample of samples()) {
+    const cells = rows.get(sample);
+    const mf = manifest(sample);
+    if (!cells || cells.length !== CLOUD_COLUMNS.length + 1) {
+      errors.push(`README.md: provider matrix has no valid row for ${sample}`);
+      continue;
+    }
+    const listed = new Set();
+    let marked;
+    CLOUD_COLUMNS.forEach((p, i) => {
+      if (cells[i].includes('✓')) {
+        listed.add(p);
+        if (cells[i].includes('**')) {
+          marked = p;
+        }
+      }
+    });
+    const others = [...cells[CLOUD_COLUMNS.length].matchAll(/`([^`]+)`( \(default\))?/g)];
+    for (const o of others) {
+      listed.add(o[1]);
+      if (o[2] !== undefined) {
+        marked = o[1];
+      }
+    }
+    if (marked === undefined && others.length === 1 && listed.size === 1) {
+      marked = others[0][1];
+    }
+    const want = [...mf.providers].sort().join(',');
+    if ([...listed].sort().join(',') !== want) {
+      errors.push(`README.md: provider matrix row for ${sample} does not match its providers (${want})`);
+    }
+    if (marked !== mf.default) {
+      errors.push(`README.md: provider matrix row for ${sample} does not mark its default (${mf.default})`);
+    }
+  }
+  for (const name of rows.keys()) {
+    if (!samples().includes(name) && !allSamples().includes(name)) {
+      errors.push(`README.md: provider matrix lists unknown sample ${name}`);
     }
   }
 }

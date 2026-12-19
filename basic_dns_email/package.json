@@ -1,0 +1,31 @@
+{
+  "name": "basic-dns-email",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Fractal + Live System sample: Route 53 hosted zone and SES email identity (needs a domain; never swept)",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "lint": "gts lint",
+    "fix": "gts fix",
+    "compile": "node node_modules/typescript7/bin/tsc"
+  },
+  "dependencies": {
+    "@fractal_cloud/sdk": "3.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "gts": "^7.0.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript7": "npm:typescript@^7.0.2"
+  },
+  "overrides": {
+    "tmp": "^0.2.7"
+  },
+  "fractalSample": {
+    "providers": [
+      "aws-route53"
+    ],
+    "default": "aws-route53",
+    "sweep": false
+  }
+}
