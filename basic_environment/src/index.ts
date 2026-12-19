@@ -303,6 +303,7 @@ function managementEnvironment(
     managementSubscriptionId: string;
     operationalSubscriptionId: string;
   },
+  sshPrivateKeyData: string | undefined,
 ) {
   let prod = OperationalEnvironment({shortName: 'prod'}).withAzureSubscription({
     region: 'westeurope',
@@ -310,7 +311,6 @@ function managementEnvironment(
   });
   // The CI/CD profile and the secret are OPTIONAL. Only attach them when a real
   // value is supplied: the SDK rejects an empty secret value / ssh key.
-  const sshPrivateKeyData = readSshPrivateKey();
   if (sshPrivateKeyData) {
     prod = prod.withDefaultCiCdProfile({
       shortName: 'default',
@@ -366,6 +366,9 @@ async function main(): Promise<void> {
     : required('OWNER_ID');
   const mode = readDeployMode();
   const auth = readAgentAuth();
+  // The optional deploy key is validated here too: a truncated PEM must fail
+  // before the first Bounded Context exists, not at git-clone time later.
+  const sshPrivateKeyData = readSshPrivateKey();
   const reinitializeAgents =
     (process.env['AZURE_REINITIALIZE_AGENTS'] ?? 'true').toLowerCase() !==
     'false';
@@ -402,6 +405,7 @@ async function main(): Promise<void> {
         managementSubscriptionId: '',
         operationalSubscriptionId: '',
       },
+      sshPrivateKeyData,
     );
     const dryLiveSystem = buildLiveSystem(dryManagement);
     printLiveSystem(dryLiveSystem);
@@ -419,6 +423,12 @@ async function main(): Promise<void> {
     operationalSubscriptionId: required('AZURE_OPERATIONAL_SUBSCRIPTION_ID'),
   };
   const spClientId = required('AZURE_SP_CLIENT_ID');
+  if (auth === 'oidc') {
+    // The token is minted later, right before each agent initialize; its two
+    // request settings are checked now so a missing one fails before any call.
+    required('ACTIONS_ID_TOKEN_REQUEST_URL');
+    required('ACTIONS_ID_TOKEN_REQUEST_TOKEN');
+  }
   const azureCredentials =
     auth === 'oidc'
       ? {clientId: spClientId, federatedToken: fetchAzureFederatedToken}
@@ -448,6 +458,7 @@ async function main(): Promise<void> {
     ownerId,
     {mgmt: mgmtRg.qualifiedId, prod: prodRg.qualifiedId},
     azure,
+    sshPrivateKeyData,
   );
 
   // 1. Deploy the environment tree: create/update mgmt + operational envs, push
