@@ -1,0 +1,32 @@
+{
+  "name": "fractalcloud-storage",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Fractal + Live System sample: Fractal Cloud managed Valkey, FerretDB, OpenSearch and object storage on an Aruba or WIIT KaaS cluster (needs SDK 3.2.1; never swept)",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "lint": "gts lint",
+    "fix": "gts fix",
+    "compile": "node node_modules/typescript7/bin/tsc"
+  },
+  "dependencies": {
+    "@fractal_cloud/sdk": "3.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "gts": "^7.0.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript7": "npm:typescript@^7.0.2"
+  },
+  "overrides": {
+    "tmp": "^0.2.7"
+  },
+  "fractalSample": {
+    "providers": [
+      "aruba",
+      "wiit"
+    ],
+    "default": "aruba",
+    "sweep": false
+  }
+}

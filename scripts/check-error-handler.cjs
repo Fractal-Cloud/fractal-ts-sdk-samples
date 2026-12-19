@@ -19,6 +19,11 @@ const AZURE_SECRET = 'stub-azure-sp-secret-QQwerty0246813579';
 const SAMPLE_ENV = {
   basic_mysql: {GCP_NETWORK_NAME: 'stub-network'},
   basic_onprem_openshift: {LB_POOL_ADDRESSES: '192.168.10.240/28'},
+  basic_caas_spark: {SPARK_JOB_ARTIFACT_URI: 'https://example.invalid/job.whl'},
+  basic_dns_email: {DOMAIN_NAME: 'mail.example.org'},
+  basic_serverless: {
+    FUNCTION_SOURCE_ARTIFACT: 'https://example.invalid/function.zip',
+  },
 };
 
 function runAgainstStub(sample, url) {
