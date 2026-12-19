@@ -1,6 +1,5 @@
 // Layout rules (plan 3.7): manifest valid; one src/index.ts per sample (the
-// declared extensive sample may have more); only bridge shims beside it; exact
-// SDK pin; no committed credentials or leftover scaffolding.
+// declared extensive sample may have more); no bridge shims; exact SDK pin; no committed credentials or leftover scaffolding.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,20 +15,17 @@ const {
 } = require('./lib.cjs');
 
 /**
- * A bridge shim: comments, then exactly two statements: force the provider the
- * file is named after, then load ./index (require, not import: an import is
- * hoisted above the assignment). The current evergreen workflow runs
- * build/src/<provider>.js and picks the provider by file name, so a shim that
- * did not set it would run whatever PROVIDER is, defaulting to azure.
+ * True when the file is only comments plus the two statements of a bridge
+ * shim: set PROVIDER, then require ./index.
  */
-function isShim(body, provider) {
+function isBridgeShim(body) {
   const code = body
     .split('\n')
     .map(l => l.trim())
     .filter(l => l !== '' && !l.startsWith('//'));
   return (
     code.length === 2 &&
-    code[0] === `process.env['PROVIDER'] = '${provider}';` &&
+    /^process\.env\['PROVIDER'\] = '[^']+';$/.test(code[0]) &&
     code[1] === "require('./index');"
   );
 }
@@ -87,30 +83,26 @@ for (const sample of samples()) {
   if (!fs.existsSync(path.join(srcDir, 'index.ts'))) {
     errors.push(`${sample}: src/index.ts is missing`);
   }
-  // Evergreen now reads fractalSample.providers and runs build/src/index.js,
-  // so a sample needs no bridge shim. A sample that still has a src/<p>.ts for
-  // a listed provider (the U1 samples, until their shims are removed) must
-  // keep it a valid shim; one that has none is not asked for any.
-  for (const provider of m.providers) {
-    const file = path.join(srcDir, `${provider}.ts`);
-    if (
-      fs.existsSync(file) &&
-      !isShim(fs.readFileSync(file, 'utf8'), provider)
-    ) {
-      errors.push(
-        `${sample}: src/${provider}.ts must set PROVIDER to '${provider}' ` +
-          "and then require('./index'), nothing else",
-      );
-    }
-  }
+  // Evergreen runs build/src/index.js with PROVIDER, so a sample has no bridge
+  // shim (a src/<provider>.ts that only sets PROVIDER and requires ./index).
+  // One that reappears fails: it would hide a provider from the manifest.
   if (!EXTENSIVE_SAMPLES.has(sample)) {
     for (const f of fs.readdirSync(srcDir)) {
-      if (f !== 'index.ts' && !m.providers.includes(f.replace(/\.ts$/, ''))) {
+      if (f !== 'index.ts') {
         errors.push(
           `${sample}: src/${f} is not allowed. A single-file sample has ` +
-            'src/index.ts plus one bridge shim per listed provider',
+            'only src/index.ts',
         );
       }
+    }
+  }
+  for (const f of fs.readdirSync(srcDir)) {
+    if (
+      f.endsWith('.ts') &&
+      m.providers.includes(f.replace(/\.ts$/, '')) &&
+      isBridgeShim(fs.readFileSync(path.join(srcDir, f), 'utf8'))
+    ) {
+      errors.push(`${sample}: src/${f} is a bridge shim; remove it`);
     }
   }
   for (const name of LEFTOVERS) {

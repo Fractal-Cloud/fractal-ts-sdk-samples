@@ -34,9 +34,6 @@ src/
     index.ts        the provider table
   deploy.ts         the shared run: LIVE_SYSTEM_ID, DRY_RUN, register blueprint, deploy
   failure.ts        the `deploy failed:` handler (never prints credentials or stacks)
-  azure.ts aws.ts gcp.ts
-                    one-line bridge shims for the current evergreen workflow; removed
-                    once evergreen runs build/src/index.js
 ```
 
 Each `providers/<cloud>.ts` maps every blueprint component id to a concrete Offer (`AwsVpc`, `AzureVnet`, `Ec2Instance`, ...) plus that offer's vendor configuration (instance type, VM size, machine type, shape, ...). The compiler checks that each selected offer satisfies the Component in its slot; because `Target.select` is typed loosely, a mismatch is reported where the map is passed to `toLiveSystem` in `src/index.ts`, not in the provider file. To retarget a component, change one line in one provider file.
