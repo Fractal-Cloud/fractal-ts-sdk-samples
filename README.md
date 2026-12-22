@@ -1,6 +1,6 @@
 # fractal-ts-sdk-samples
 
-Example projects for the [Fractal Cloud TypeScript SDK](https://github.com/fractal-cloud/fractal-ts-sdk), pinned to `@fractal_cloud/sdk` 3.2.0 (the three `fractalcloud_*` samples need, and pin, 3.2.1).
+Example projects for the [Fractal Cloud TypeScript SDK](https://github.com/fractal-cloud/fractal-ts-sdk), pinned to `@fractal_cloud/sdk` 3.2.0 except where noted: the three `fractalcloud_*` samples need, and pin, 3.2.1, `basic_container_apps` pins 3.4.0 and `basic_environment` pins 3.5.0.
 
 Each sample authors a **Fractal** (a cloud-agnostic blueprint of abstract Components), builds a **Live System** by selecting one concrete provider **Offer** per component, and deploys it to the Fractal Cloud API. Offer selection is the only place a vendor is named, and one Live System may span vendors.
 
