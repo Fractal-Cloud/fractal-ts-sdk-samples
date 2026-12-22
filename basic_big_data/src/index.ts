@@ -294,7 +294,10 @@ function targetsFor(ids: ReturnType<typeof lakeIds>, dryRun: boolean) {
       select: () => ({
         'analytics-workspace': AzureDatabricks({pricingTier: 'premium'}),
         'analytics-cluster': AzureDatabricksCluster({
-          nodeTypeId: 'Standard_DS3_v2',
+          // 4 vCPU. The cluster starts with a driver and one worker (8 vCPU).
+          // Change it if your subscription restricts this size in the region or
+          // has no quota for its family (`az vm list-skus`, `list-usage`).
+          nodeTypeId: 'Standard_D4ds_v6',
         }),
         'etl-job': AzureDatabricksJob({...ETL_JOB_WHEEL}),
         'fraud-model': AzureDatabricksMlflow({}),
