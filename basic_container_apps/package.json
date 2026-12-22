@@ -10,7 +10,7 @@
     "compile": "node node_modules/typescript7/bin/tsc"
   },
   "dependencies": {
-    "@fractal_cloud/sdk": "3.2.0"
+    "@fractal_cloud/sdk": "3.4.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

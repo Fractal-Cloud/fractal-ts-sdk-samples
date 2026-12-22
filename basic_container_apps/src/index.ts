@@ -84,13 +84,15 @@ function readDeployMode(): 'wait' | 'fire-and-forget' {
  * Author the "container apps" Fractal. The result is immutable:
  * `.specialize()` never mutates it.
  *
- * The Workload keeps the catalog's default delivery model: the Container App
- * and ECS service offers live under it, and run on the platform itself (a
- * Container Apps environment, an ECS cluster), not on a Kubernetes cluster. The
- * blueprint owns the structure: the Workload depends on the platform, and the
- * image, port and replica count are guardrails shared by both clouds.
+ * The Workload runs on the platform itself (a Container Apps environment, an
+ * ECS cluster), not on a Kubernetes cluster. Its delivery model is the one of
+ * the offer selected for it, which differs per provider (the Container App
+ * offer is PaaS, the ECS service offer is CaaS), so the model is named next to
+ * the targets in `targetsFor` and passed in here. The blueprint owns the
+ * structure: the Workload depends on the platform, and the image, port and
+ * replica count are guardrails shared by both clouds.
  */
-function authorFractal(ownerId: string) {
+function authorFractal(ownerId: string, deliveryModel: 'PaaS' | 'CaaS') {
   return createFractal({
     id: 'basic-container-apps',
     version: {major: 1, minor: 0, patch: 0},
@@ -108,7 +110,7 @@ function authorFractal(ownerId: string) {
         }),
       );
       const web = bp.add(
-        Workload({id: 'capps-web', displayName: 'Web'})
+        Workload({id: 'capps-web', displayName: 'Web', deliveryModel})
           .withImage('public.ecr.aws/nginx/nginx:1.27')
           .withPort(80)
           .withReplicas(1)
@@ -124,6 +126,8 @@ function authorFractal(ownerId: string) {
 function targetsFor() {
   return {
     azure: {
+      // CustomWorkloads.PaaS.AzureContainerApp is a PaaS offer.
+      deliveryModel: 'PaaS' as const,
       select: {
         'capps-platform': AzureContainerAppsEnvironment({
           region: 'westeurope',
@@ -134,6 +138,8 @@ function targetsFor() {
       },
     },
     aws: {
+      // NetworkAndCompute.CaaS.ECSService is a CaaS offer.
+      deliveryModel: 'CaaS' as const,
       select: {
         'capps-platform': EcsCluster({region: 'us-east-1'}),
         'capps-web': EcsService({
@@ -162,7 +168,7 @@ async function main(): Promise<void> {
   if (dryRun) {
     console.log(`PROVIDER=${String(provider)}`);
   }
-  const fractal = authorFractal(ownerId);
+  const fractal = authorFractal(ownerId, targets[provider].deliveryModel);
   const liveSystem = fractal.specialize().toLiveSystem({
     name: 'acme-container-apps',
     environment: {
