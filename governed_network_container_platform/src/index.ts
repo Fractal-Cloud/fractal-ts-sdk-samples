@@ -52,9 +52,8 @@
  *   (`az aks nodepool list -g <rg> --cluster-name <cluster> -o table`) and
  *   declare each one by its current name, mode and VM size. Because the offer
  *   owns the pools here, the blueprint does not lock them on Azure; on EKS and
- *   GKE the blueprint's neutral pool guardrail is locked as before (the two ways
- *   to declare AKS pools are mutually exclusive: see basic_container_platform for
- *   the blueprint-owned form).
+ *   GKE the blueprint's neutral pool guardrail is locked as before.
+ *   basic_container_platform declares its AKS pools the same way.
  *
  * Environment variables:
  *   PROVIDER                 azure | aws | gcp (default: azure)

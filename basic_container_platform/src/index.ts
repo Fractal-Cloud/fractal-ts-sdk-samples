@@ -25,7 +25,8 @@
  *   VirtualNetwork (acme-container-platform-network, 10.181.0.0/16, not on GCP)
  *   └── Subnet (cplat-subnet, 10.181.1.0/24)
  *   SecurityGroup (cplat-sg): TCP 80 from anywhere, TCP 8080 from the network
- *   ContainerPlatform (cplat-cluster): pools "system" (1-3) and "user" (1-3)
+ *   ContainerPlatform (cplat-cluster): pools "system" (1-3) and "user" (1-3),
+ *   declared on the blueprint, or on the offer for AKS
  *       ├── cplat-web          member of cplat-sg, links to the api on TCP 8080
  *       ├── cplat-api          member of cplat-sg
  *       └── cplat-incluster    runs ON the cluster (Deployment + Service)
@@ -45,23 +46,21 @@
  *          GCP VPC has no address range of its own (its subnets carry them), so
  *          the GCP posture leaves the network CIDR unlocked: a Fractal of its own.
  *
- * AKS NODE POOLS (form B: the blueprint owns the pools, the offer adds AKS-only
- * settings)
- *   The pools are the blueprint's neutral `withNodePools` guardrail. On AKS the
- *   offer's `nodePoolSettings` adds, by pool name, what a neutral pool cannot say:
- *   `agentPoolMode` (required; at least one pool must be 'System') and, if you
- *   want one, the VM size (`machineType`, e.g. `Standard_D2s_v5`). This sample
- *   leaves `machineType` unset: the agent then picks the cheapest size of at
- *   least 2 vCPUs and 4 GB that the subscription may use in the cluster's region
- *   and has core quota for, which a pinned size cannot promise. The neutral
- *   fields of a locked pool are never changed. EVERY POOL MUST
- *   BE DECLARED. Once a cluster declares pools, the agent DELETES every pool the
- *   list leaves out, so before adding pools to a cluster that already runs, list
- *   its pools (`az aks nodepool list -g <rg> --cluster-name <cluster> -o table`)
- *   and declare each one by its current name, mode and `machineType`. Settings
- *   for a pool the blueprint does not declare are refused. The other way to
- *   declare AKS pools, on the offer, is shown in
- *   governed_network_container_platform; the two forms are mutually exclusive.
+ * NODE POOLS
+ *   On AWS and GCP the pools are the blueprint's neutral `withNodePools`
+ *   guardrail. On AKS they are declared on the offer, in `nodePools`, because
+ *   each pool needs an `agentPoolMode` (at least one must be 'System'), which a
+ *   neutral pool cannot carry. The Azure posture therefore leaves the pools
+ *   unlocked and is a Fractal of its own: a pool list locked on the blueprint
+ *   replaces the offer's list, modes and all, and the agent then refuses the
+ *   cluster. `machineType` is left unset: the agent then picks the cheapest size
+ *   of at least 2 vCPUs and 4 GB that the subscription may use in the cluster's
+ *   region and has core quota for, which a pinned size cannot promise. EVERY
+ *   POOL MUST BE DECLARED. Once a cluster declares pools, the agent DELETES
+ *   every pool the list leaves out, so before adding pools to a cluster that
+ *   already runs, list its pools
+ *   (`az aks nodepool list -g <rg> --cluster-name <cluster> -o table`) and
+ *   declare each one by its current name, mode and `machineType`.
  *
  * Environment variables:
  *   PROVIDER                 azure | aws | gcp (default: azure)
@@ -155,9 +154,10 @@ function readDeployMode(): 'wait' | 'fire-and-forget' {
  *
  * Two kinds of specialization live here. GUARDRAILS are `.withXxx()` calls the
  * architect makes at design time; their values are locked (CIDR blocks, ingress
- * rules, node pools). OPERATIONS are application-level verbs (the container
- * image and replica count of each tier), never pass-through infrastructure
- * knobs. STRUCTURE (dependencies and links) is owned entirely by the blueprint.
+ * rules, and node pools on EKS and GKE). OPERATIONS are application-level verbs
+ * (the container image and replica count of each tier), never pass-through
+ * infrastructure knobs. STRUCTURE (dependencies and links) is owned entirely by
+ * the blueprint.
  */
 function authorFractal(
   ownerId: string,
@@ -169,6 +169,12 @@ function authorFractal(
      * subnets carry the ranges), so the GCP posture leaves it unset.
      */
     lockNetworkCidr: boolean;
+    /**
+     * Lock the neutral node pool guardrail. EKS and GKE honor it. On AKS the
+     * pools are the offer's `nodePools` (each needs an `agentPoolMode`, which a
+     * neutral pool cannot carry), so the Azure posture leaves it unlocked.
+     */
+    lockNodePools: boolean;
   },
 ) {
   return createFractal({
@@ -218,29 +224,31 @@ function authorFractal(
           ]),
       );
 
-      // ── Managed cluster: node pool topology and autoscaling are governed. On
-      //    AKS the offer adds each pool's agentPoolMode by name (see the header).
-      //    EVERY pool the cluster should have is declared here. ──
+      // ── Managed cluster: node pool topology and autoscaling are governed
+      //    wherever the cluster offer can take the pools as they are (see the
+      //    posture). EVERY pool the cluster should have is declared here (on
+      //    AKS, in the offer's `nodePools`). ──
+      const platform = ContainerPlatform({
+        id: 'cplat-cluster',
+        displayName: 'Application Cluster',
+      }).dependsOn(subnet);
       const cluster = bp.add(
-        ContainerPlatform({
-          id: 'cplat-cluster',
-          displayName: 'Application Cluster',
-        })
-          .dependsOn(subnet)
-          .withNodePools([
-            {
-              name: 'system',
-              minNodeCount: 1,
-              maxNodeCount: 3,
-              autoscalingEnabled: true,
-            },
-            {
-              name: 'user',
-              minNodeCount: 1,
-              maxNodeCount: 3,
-              autoscalingEnabled: true,
-            },
-          ]), // guardrail: cluster capacity is an infra decision
+        posture.lockNodePools
+          ? platform.withNodePools([
+              {
+                name: 'system',
+                minNodeCount: 1,
+                maxNodeCount: 3,
+                autoscalingEnabled: true,
+              },
+              {
+                name: 'user',
+                minNodeCount: 1,
+                maxNodeCount: 3,
+                autoscalingEnabled: true,
+              },
+            ]) // guardrail: cluster capacity is an infra decision
+          : platform,
       );
 
       // ── Workloads: the api and web tiers. Each depends on the cluster (where
@@ -317,21 +325,35 @@ function inClusterWorkload() {
 function targets() {
   return {
     azure: {
-      posture: {id: 'basic-container-platform', lockNetworkCidr: true},
+      posture: {
+        id: 'basic-container-platform-azure',
+        lockNetworkCidr: true,
+        lockNodePools: false,
+      },
       select: {
         'acme-container-platform-network': AzureVnet({}),
         'cplat-subnet': AzureSubnet({}),
         'cplat-sg': AzureNsg({region: 'westeurope', resourceGroup: 'rg-cp'}),
         'cplat-cluster': Aks({
           managedClusterSkuTier: 'Free',
-          // Form B. One entry per blueprint pool, by name; a pool the blueprint
-          // does not declare is refused. Keep this in step with every pool the
-          // blueprint declares: the agent deletes a pool the cluster no longer
-          // lists.
-          nodePoolSettings: {
-            system: {agentPoolMode: 'System'},
-            user: {agentPoolMode: 'User'},
-          },
+          // Every pool the cluster should have: the agent deletes a pool the
+          // cluster no longer lists. At least one must be 'System'.
+          nodePools: [
+            {
+              name: 'system',
+              agentPoolMode: 'System',
+              minNodeCount: 1,
+              maxNodeCount: 3,
+              autoscalingEnabled: true,
+            },
+            {
+              name: 'user',
+              agentPoolMode: 'User',
+              minNodeCount: 1,
+              maxNodeCount: 3,
+              autoscalingEnabled: true,
+            },
+          ],
         }),
         // The blueprint says these run on the cluster, so on Azure they are
         // plain Kubernetes workloads on the AKS cluster above.
@@ -341,7 +363,11 @@ function targets() {
       },
     },
     aws: {
-      posture: {id: 'basic-container-platform', lockNetworkCidr: true},
+      posture: {
+        id: 'basic-container-platform',
+        lockNetworkCidr: true,
+        lockNodePools: true,
+      },
       select: {
         'acme-container-platform-network': AwsVpc({}),
         'cplat-subnet': AwsSubnet({}),
@@ -353,7 +379,11 @@ function targets() {
       },
     },
     gcp: {
-      posture: {id: 'basic-container-platform-gcp', lockNetworkCidr: false},
+      posture: {
+        id: 'basic-container-platform-gcp',
+        lockNetworkCidr: false,
+        lockNodePools: true,
+      },
       select: {
         'acme-container-platform-network': GcpVpc({}),
         'cplat-subnet': GcpSubnet({}),
