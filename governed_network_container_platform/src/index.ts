@@ -153,11 +153,18 @@ function authorFractal(
      * it would replace, so the Azure posture leaves it unlocked.
      */
     lockNodePools: boolean;
+    /** The machine type of each locked pool, where the cluster needs one. */
+    nodeMachineType?: string;
+    /**
+     * The blueprint's minor version. It moves when this posture's blueprint
+     * changes, so that it is not the one an owner may have registered before.
+     */
+    minorVersion: number;
   },
 ) {
   return createFractal({
     id: posture.id,
-    version: {major: 1, minor: 1, patch: 0},
+    version: {major: 1, minor: posture.minorVersion, patch: 0},
     description:
       'Governed container platform in MOLECULE mode: a managed cluster placed ' +
       "in the environment's own network, plus a Kubernetes workload running " +
@@ -173,16 +180,20 @@ function authorFractal(
         id: 'governed-app-cluster',
         displayName: 'Governed Application Cluster',
       });
+      // A new GKE cluster is refused without a machine type for each pool. The
+      // neutral pool has no such field, so it is added to the pool object.
+      const systemPool = {
+        name: 'system',
+        minNodeCount: 1,
+        maxNodeCount: 3,
+        autoscalingEnabled: true,
+        ...(posture.nodeMachineType !== undefined && {
+          machineType: posture.nodeMachineType,
+        }),
+      };
       const cluster = bp.add(
         posture.lockNodePools
-          ? platform.withNodePools([
-              {
-                name: 'system',
-                minNodeCount: 1,
-                maxNodeCount: 3,
-                autoscalingEnabled: true,
-              }, // guardrail: cluster capacity is an infra decision
-            ])
+          ? platform.withNodePools([systemPool]) // guardrail: cluster capacity is an infra decision
           : platform,
       );
 
@@ -233,6 +244,7 @@ function targets() {
       posture: {
         id: 'governed-network-container-platform-azure',
         lockNodePools: false,
+        minorVersion: 1,
       },
       // Note what is NOT here: no network offer, because the blueprint declares
       // no network component. The agent resolves the environment spoke VNet.
@@ -260,6 +272,7 @@ function targets() {
       posture: {
         id: 'governed-network-container-platform-aws',
         lockNodePools: true,
+        minorVersion: 1,
       },
       // The agent resolves the environment spoke VPC's per-AZ private subnets
       // as the EKS node subnets. The endpoint posture is not decided here.
@@ -272,6 +285,9 @@ function targets() {
       posture: {
         id: 'governed-network-container-platform-gcp',
         lockNodePools: true,
+        nodeMachineType: 'e2-standard-2',
+        // 1.2.0: the pool's machine type is on the blueprint.
+        minorVersion: 2,
       },
       // The agent always places a GKE cluster in the environment spoke network.
       select: {
