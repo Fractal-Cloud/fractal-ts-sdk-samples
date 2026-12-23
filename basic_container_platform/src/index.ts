@@ -48,7 +48,8 @@
  *
  * NODE POOLS
  *   On AWS and GCP the pools are the blueprint's neutral `withNodePools`
- *   guardrail. On AKS they are declared on the offer, in `nodePools`, because
+ *   guardrail; GCP adds a `machineType` to each, without which a new cluster is
+ *   refused. On AKS they are declared on the offer, in `nodePools`, because
  *   each pool needs an `agentPoolMode` (at least one must be 'System'), which a
  *   neutral pool cannot carry. The Azure posture therefore leaves the pools
  *   unlocked and is a Fractal of its own: a pool list locked on the blueprint
@@ -175,11 +176,24 @@ function authorFractal(
      * neutral pool cannot carry), so the Azure posture leaves it unlocked.
      */
     lockNodePools: boolean;
+    /** The machine type of each locked pool, where the cluster needs one. */
+    nodeMachineType?: string;
+    /**
+     * The ports the web and api images listen on, where the container service
+     * has to be told: a new Cloud Run service is refused without one.
+     */
+    webPort?: number;
+    apiPort?: number;
+    /**
+     * The blueprint's minor version. It moves when this posture's blueprint
+     * changes, so that it is not the one an owner may have registered before.
+     */
+    minorVersion: number;
   },
 ) {
   return createFractal({
     id: posture.id,
-    version: {major: 1, minor: 2, patch: 0},
+    version: {major: 1, minor: posture.minorVersion, patch: 0},
     description:
       'Governed container platform: a network, a managed cluster, a web + ' +
       'api workload pair on the vendor container service, and a third ' +
@@ -232,37 +246,47 @@ function authorFractal(
         id: 'cplat-cluster',
         displayName: 'Application Cluster',
       }).dependsOn(subnet);
+      // A new GKE cluster is refused without a machine type for each pool. The
+      // neutral pool has no such field, so it is added to the pool objects.
+      const nodePools = ['system', 'user'].map(name => ({
+        name,
+        minNodeCount: 1,
+        maxNodeCount: 3,
+        autoscalingEnabled: true,
+        ...(posture.nodeMachineType !== undefined && {
+          machineType: posture.nodeMachineType,
+        }),
+      }));
       const cluster = bp.add(
         posture.lockNodePools
-          ? platform.withNodePools([
-              {
-                name: 'system',
-                minNodeCount: 1,
-                maxNodeCount: 3,
-                autoscalingEnabled: true,
-              },
-              {
-                name: 'user',
-                minNodeCount: 1,
-                maxNodeCount: 3,
-                autoscalingEnabled: true,
-              },
-            ]) // guardrail: cluster capacity is an infra decision
+          ? platform.withNodePools(nodePools) // guardrail: cluster capacity is an infra decision
           : platform,
       );
 
       // ── Workloads: the api and web tiers. Each depends on the cluster (where
       //    it runs) and the subnet (where it is placed). Image and replica count
       //    are application choices, exposed as operations below. ──
+      const apiWorkload = Workload({
+        id: 'cplat-api',
+        displayName: 'API Workload',
+      })
+        .dependsOn(cluster)
+        .dependsOn(subnet);
       const api = bp.add(
-        Workload({id: 'cplat-api', displayName: 'API Workload'})
-          .dependsOn(cluster)
-          .dependsOn(subnet),
+        posture.apiPort === undefined
+          ? apiWorkload
+          : apiWorkload.withPort(posture.apiPort), // guardrail
       );
+      const webWorkload = Workload({
+        id: 'cplat-web',
+        displayName: 'Web Workload',
+      })
+        .dependsOn(cluster)
+        .dependsOn(subnet);
       const web = bp.add(
-        Workload({id: 'cplat-web', displayName: 'Web Workload'})
-          .dependsOn(cluster)
-          .dependsOn(subnet),
+        posture.webPort === undefined
+          ? webWorkload
+          : webWorkload.withPort(posture.webPort), // guardrail
       );
 
       // ── The in-cluster tier: runs ON the cluster, as a container in it, not
@@ -327,6 +351,7 @@ function targets() {
         id: 'basic-container-platform-azure',
         lockNetworkCidr: true,
         lockNodePools: false,
+        minorVersion: 2,
       },
       select: {
         'acme-container-platform-network': AzureVnet({}),
@@ -365,6 +390,7 @@ function targets() {
         id: 'basic-container-platform',
         lockNetworkCidr: true,
         lockNodePools: true,
+        minorVersion: 2,
       },
       select: {
         'acme-container-platform-network': AwsVpc({}),
@@ -381,14 +407,38 @@ function targets() {
         id: 'basic-container-platform-gcp',
         lockNetworkCidr: false,
         lockNodePools: true,
+        nodeMachineType: 'e2-standard-2',
+        webPort: 80,
+        apiPort: 8080,
+        // 1.3.0: the web and api ports and the pools' machine type are on the
+        // blueprint.
+        minorVersion: 3,
       },
       select: {
         'acme-container-platform-network': GcpVpc({}),
         'cplat-subnet': GcpSubnet({}),
         'cplat-sg': GcpFirewall({}),
         'cplat-cluster': Gke({}),
-        'cplat-web': CloudRun({region: 'europe-west1'}),
-        'cplat-api': CloudRun({region: 'europe-west1'}),
+        // Public, as on the other clouds (the security group opens TCP 80 to
+        // anywhere). The agent grants no anonymous access, so Cloud Run still
+        // asks callers for an identity until that is granted on the service.
+        'cplat-web': CloudRun({
+          region: 'europe-west1',
+          cpu: '1',
+          memory: '512Mi',
+          concurrency: 80,
+          ingress: 'all',
+        }),
+        // Not reachable from the internet. LIMIT: Cloud Run counts a call from
+        // another service as internal only when it leaves through the VPC,
+        // which this offer cannot configure, so the web tier cannot reach it.
+        'cplat-api': CloudRun({
+          region: 'europe-west1',
+          cpu: '1',
+          memory: '512Mi',
+          concurrency: 80,
+          ingress: 'internal',
+        }),
         'cplat-incluster': inClusterWorkload(),
       },
     },
@@ -421,7 +471,9 @@ async function main(): Promise<void> {
     // from directly.
     .withWebImage('docker.io/library/nginx:alpine')
     .withWebReplicas(2)
-    .withApiImage('registry.access.redhat.com/ubi9/httpd-24:latest')
+    // Listens on 8080, the port of the web → api link, and comes from Docker Hub
+    // for the same reason as the web image.
+    .withApiImage('docker.io/nginxinc/nginx-unprivileged:alpine')
     .withApiReplicas(2)
     // The in-cluster tier: a public, unauthenticated image, fully qualified so
     // the CaaS agent does not prefix it with the environment's own registry.
