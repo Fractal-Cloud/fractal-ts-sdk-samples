@@ -262,7 +262,7 @@ function authorFractal(
     operations: s => ({
       /** The name the application gives its compute cluster. */
       withClusterName: (v: string) => s.cluster.set('clusterName', v),
-      /** The cron schedule on which the application's ETL job runs. */
+      /** The Quartz cron schedule (UTC) on which the application's ETL job runs. */
       withJobSchedule: (v: string) => s.job.set('cronSchedule', v),
       /** The display name the application gives its ML experiment. */
       withExperimentName: (v: string) => s.experiment.set('experimentName', v),
@@ -364,7 +364,9 @@ async function main(): Promise<void> {
   const liveSystem = fractal
     .specialize()
     .withClusterName('analytics')
-    .withJobSchedule('0 9 * * MON-FRI')
+    // Databricks reads Quartz cron (seconds first), evaluated in UTC: 09:00,
+    // Monday to Friday.
+    .withJobSchedule('0 0 9 ? * MON-FRI')
     .withExperimentName('fraud')
     .toLiveSystem({
       name: 'basic-big-data',
