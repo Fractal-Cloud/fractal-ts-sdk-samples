@@ -296,12 +296,10 @@ function authorFractal(
       /**
        * The container image the in-cluster tier ships.
        *
-       * The param key is `containerImage`, not `image`: that is the published
-       * contract of the `CustomWorkloads.CaaS.KubernetesWorkload` offer (keys
-       * `containerImage` / `containerPort` / `replicas` / `namespace`). The
-       * vendor container services read `image` instead: same abstract
-       * Component, two parameter vocabularies, so these operations cannot share
-       * a setter with the web and api tiers. Pass a FULLY-QUALIFIED image.
+       * The in-cluster tier sets `containerImage`, the name the Kubernetes
+       * workload contract declares. The web and api operations set the neutral
+       * `image`, which the SDK translates for the offers that read another
+       * name. Pass a FULLY-QUALIFIED image.
        */
       withInClusterImage: (image: string) =>
         s.inCluster.set('containerImage', image),
@@ -418,7 +416,10 @@ async function main(): Promise<void> {
   const liveSystem = fractal
     .specialize()
     // Application-level operations: the app picks its images + replica counts.
-    .withWebImage('nginx:alpine')
+    // This image reaches every provider's web tier. Fully qualified, so that no
+    // registry is prefixed to it, and on Docker Hub, which Cloud Run can pull
+    // from directly.
+    .withWebImage('docker.io/library/nginx:alpine')
     .withWebReplicas(2)
     .withApiImage('registry.access.redhat.com/ubi9/httpd-24:latest')
     .withApiReplicas(2)
