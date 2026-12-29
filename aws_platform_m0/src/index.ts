@@ -165,9 +165,7 @@ function authorFractal(ownerId: string) {
           .withServiceName('com.amazonaws.eu-central-1.secretsmanager')
           .withEndpointType('Interface')
           .withPrivateDnsEnabled(true)
-          .dependsOn(vpc)
-          .dependsOn(subnet)
-          .dependsOn(securityGroup),
+          .dependsOn(vpc),
       );
 
       const kmsKey = bp.add(
@@ -187,8 +185,7 @@ function authorFractal(ownerId: string) {
         SecretStore({id: 'app-secret', displayName: 'Application Secret'})
           .withRotationDays(30)
           .withRecoveryWindowDays(7)
-          .withDescription('Runtime configuration secret for the API function')
-          .dependsOn(kmsKey),
+          .withDescription('Runtime configuration secret for the API function'),
       );
 
       const registry = bp.add(
@@ -199,8 +196,7 @@ function authorFractal(ownerId: string) {
           .withImmutableTags(true)
           .withScanOnPush(true)
           .withEncryption('at-rest')
-          .withRetentionDays(90)
-          .dependsOn(kmsKey),
+          .withRetentionDays(90),
       );
 
       const broker = bp.add(
@@ -222,21 +218,26 @@ function authorFractal(ownerId: string) {
         })
           .withRuntime('nodejs20.x')
           .withMemory(512)
-          .withTimeout(30)
-          .dependsOn(subnet)
-          .dependsOn(securityGroup)
-          .dependsOn(registry)
-          .dependsOn(secret)
-          .dependsOn(jobsQueue),
+          .withTimeout(30),
       );
 
       const apiGateway = bp.add(
         ApiGateway({id: 'public-api', displayName: 'Public API Gateway'})
           .withHttpsOnly(true)
           .withRateLimit({requestsPerSecond: 1000})
-          .withCors({allowOrigins: ['https://acme.com']})
-          .dependsOn(apiFunction),
+          .withCors({allowOrigins: ['https://acme.com']}),
       );
+
+      bp.link(vpcEndpoint, subnet);
+      bp.link(vpcEndpoint, securityGroup);
+      bp.link(secret, kmsKey);
+      bp.link(registry, kmsKey);
+      bp.link(apiFunction, subnet);
+      bp.link(apiFunction, securityGroup);
+      bp.link(apiFunction, registry);
+      bp.link(apiFunction, secret);
+      bp.link(apiFunction, jobsQueue);
+      bp.link(apiGateway, apiFunction);
 
       return {
         vpc,
@@ -317,7 +318,7 @@ function targetsFor(region: string, accountId: string) {
         }),
         'public-api': AwsApiGateway({
           region,
-          apiName: 'aws-platform-m0-api',
+          name: 'aws-platform-m0-api',
           protocolType: 'HTTP',
           stageName: '$default',
         }),
