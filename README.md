@@ -1,6 +1,6 @@
 # fractal-ts-sdk-samples
 
-Example projects for the [Fractal Cloud TypeScript SDK](https://github.com/fractal-cloud/fractal-ts-sdk), pinned to `@fractal_cloud/sdk` 3.2.0 except where noted: the three `fractalcloud_*` samples need, and pin, 3.2.1, `basic_container_apps` pins 3.4.0 and `basic_environment` pins 3.5.0.
+Example projects for the [Fractal Cloud TypeScript SDK](https://github.com/fractal-cloud/fractal-ts-sdk), pinned to `@fractal_cloud/sdk` 3.2.0 except where noted: the three `fractalcloud_*` samples need, and pin, 3.2.1, `basic_container_apps` pins 3.4.0, `basic_environment` pins 3.5.0, and `aws_platform_m0` pins 3.7.0.
 
 Each sample authors a **Fractal** (a cloud-agnostic blueprint of abstract Components), builds a **Live System** by selecting one concrete provider **Offer** per component, and deploys it to the Fractal Cloud API. Offer selection is the only place a vendor is named, and one Live System may span vendors.
 
@@ -64,6 +64,7 @@ Sample-specific settings, each listed in that sample's header:
 | `OCI_COMPARTMENT_ID` | `basic_iaas` on `oci` | Compartment to deploy into |
 | `REGION`, `IMAGE_LINK`, `VM_SERVICE_ACCOUNT` | `basic_gpu_inference` | See that sample |
 | `AZURE_*`, `SSH_PRIVATE_KEY`, `DB_PASSWORD` | `basic_environment` | See that sample |
+| `AWS_REGION`, `AWS_ACCOUNT_ID` | `aws_platform_m0` | Target AWS region (default `eu-central-1`) and account ID for SQS FIFO ARN in Lambda `eventSourceMappings` |
 
 A required variable that is missing fails before the first network call.
 
@@ -98,6 +99,7 @@ Folder names are stable: the weekly cloud sweep (Tier 3, run by the platform tea
 | [fractalcloud_messaging](./fractalcloud_messaging) | Fractal Cloud managed Kafka (with a topic) and Artemis (with a queue and a topic), on an Aruba or WIIT KaaS cluster. Needs SDK 3.2.1 |
 | [fractalcloud_big_data](./fractalcloud_big_data) | Fractal Cloud managed datalake and Unity Catalog with a table, on an Aruba or WIIT KaaS cluster; Spark and MLflow behind `WITH_SPARK=true`, off by default because agent v0.1.0 refuses them. Needs SDK 3.2.1 |
 | [basic_dns_email](./basic_dns_email) | An AWS Route 53 hosted zone and an SES email identity. Needs a domain you control |
+| [aws_platform_m0](./aws_platform_m0) | Dark Fleet M0 AWS offers: `AwsVpcEndpoint`, `AwsKmsKey`, `AwsSecretsManagerSecret`, `AwsEcrRepository`, `AwsSqsQueue` (FIFO), `AwsLambda` (VPC, `ephemeralStorageMb`, SQS ESM), and `AwsApiGateway` |
 
 
 Samples whose folders belong to other units of the rewrite (`app_with_identity`, `basic_container_platform`, `governed_network_container_platform`, `basic_observability`, `basic_environment`, and the remaining older samples) are listed by their current folder names; their providers below are as they are on main today.
@@ -133,6 +135,7 @@ A tick means `PROVIDER=<column>` is supported. Bold marks the default provider (
 | `fractalcloud_messaging` | | | | | | `aruba` (default) `wiit` |
 | `fractalcloud_big_data` | | | | | | `aruba` (default) `wiit` |
 | `basic_dns_email` | | | | | | `aws-route53` |
+| `aws_platform_m0` | **✓** | | | | | |
 
 ### Samples outside the weekly sweep
 
@@ -147,6 +150,7 @@ SDK 3.2.0 has 123 offers; 3.2.1 adds `ArubaKaas` and `WiitKaas`, which the table
 | Offer | Component | Sample |
 |---|---|---|
 | `Ambassador` | `ApiGateway` | [basic_observability](./basic_observability) |
+| `AwsApiGateway` | `ApiGateway` | [aws_platform_m0](./aws_platform_m0) |
 | `AwsCloudFront` | `ApiGateway` | [basic_api_management](./basic_api_management) |
 | `AzureApiManagement` | `ApiGateway` | [basic_api_management](./basic_api_management) |
 | `GcpApiGateway` | `ApiGateway` | [basic_api_management](./basic_api_management) |
@@ -187,7 +191,7 @@ SDK 3.2.0 has 123 offers; 3.2.1 adds `ArubaKaas` and `WiitKaas`, which the table
 
 | Offer | Component | Sample |
 |---|---|---|
-| `AwsLambda` | `Function` | [basic_serverless](./basic_serverless) |
+| `AwsLambda` | `Function` | [aws_platform_m0](./aws_platform_m0), [basic_serverless](./basic_serverless) |
 | `AzureFunction` | `Function` | [basic_serverless](./basic_serverless) |
 | `GcpFunction` | `Function` | [basic_serverless](./basic_serverless) |
 | `AzureContainerApp` | `Workload` | [basic_container_apps](./basic_container_apps) |
@@ -200,6 +204,7 @@ SDK 3.2.0 has 123 offers; 3.2.1 adds `ArubaKaas` and `WiitKaas`, which the table
 
 | Offer | Component | Sample |
 |---|---|---|
+| `AwsMessaging` | `Broker` | [aws_platform_m0](./aws_platform_m0) |
 | `AzureServiceBus` | `Broker` | [basic_messaging](./basic_messaging) |
 | `FractalArtemis` | `Broker` | [fractalcloud_messaging](./fractalcloud_messaging) |
 | `FractalKafka` | `Broker` | [fractalcloud_messaging](./fractalcloud_messaging) |
@@ -207,7 +212,7 @@ SDK 3.2.0 has 123 offers; 3.2.1 adds `ArubaKaas` and `WiitKaas`, which the table
 | `Kafka` | `Broker` | [basic_caas_data](./basic_caas_data) |
 | `AwsSesIdentity` | `EmailSender` | [basic_dns_email](./basic_dns_email) |
 | `AwsSnsTopic` | `MessagingEntity` | [basic_messaging](./basic_messaging) |
-| `AwsSqsQueue` | `MessagingEntity` | [basic_messaging](./basic_messaging) |
+| `AwsSqsQueue` | `MessagingEntity` | [aws_platform_m0](./aws_platform_m0), [basic_messaging](./basic_messaging) |
 | `AzureServiceBusTopic` | `MessagingEntity` | [basic_messaging](./basic_messaging) |
 | `FractalArtemisQueue` | `MessagingEntity` | [fractalcloud_messaging](./fractalcloud_messaging) |
 | `FractalArtemisTopic` | `MessagingEntity` | [fractalcloud_messaging](./fractalcloud_messaging) |
@@ -231,13 +236,13 @@ SDK 3.2.0 has 123 offers; 3.2.1 adds `ArubaKaas` and `WiitKaas`, which the table
 | `AzureLb` | `LoadBalancer` | [basic_load_balancer](./basic_load_balancer) |
 | `GcpGlb` | `LoadBalancer` | [basic_load_balancer](./basic_load_balancer) |
 | `OpenshiftService` | `LoadBalancer` | [basic_onprem_openshift](./basic_onprem_openshift) |
-| `AwsSecurityGroup` | `SecurityGroup` | [basic_cicd](./basic_cicd), [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
+| `AwsSecurityGroup` | `SecurityGroup` | [aws_platform_m0](./aws_platform_m0), [basic_cicd](./basic_cicd), [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
 | `AzureNsg` | `SecurityGroup` | [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
 | `GcpFirewall` | `SecurityGroup` | [basic_container_platform](./basic_container_platform), [basic_gpu_inference](./basic_gpu_inference), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
 | `HetznerFirewall` | `SecurityGroup` | [basic_iaas](./basic_iaas) |
 | `OciSecurityList` | `SecurityGroup` | [basic_iaas](./basic_iaas) |
 | `OpenshiftSecurityGroup` | `SecurityGroup` | [basic_onprem_openshift](./basic_onprem_openshift) |
-| `AwsSubnet` | `Subnet` | [basic_cicd](./basic_cicd), [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
+| `AwsSubnet` | `Subnet` | [aws_platform_m0](./aws_platform_m0), [basic_cicd](./basic_cicd), [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
 | `AzureSubnet` | `Subnet` | [basic_caas_data](./basic_caas_data), [basic_caas_security](./basic_caas_security), [basic_caas_spark](./basic_caas_spark), [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer), [basic_observability](./basic_observability) |
 | `GcpSubnet` | `Subnet` | [basic_container_platform](./basic_container_platform), [basic_gpu_inference](./basic_gpu_inference), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
 | `HetznerSubnet` | `Subnet` | [basic_iaas](./basic_iaas) |
@@ -251,7 +256,8 @@ SDK 3.2.0 has 123 offers; 3.2.1 adds `ArubaKaas` and `WiitKaas`, which the table
 | `OciInstance` | `VirtualMachine` | [basic_iaas](./basic_iaas) |
 | `OpenshiftVm` | `VirtualMachine` | [basic_onprem_openshift](./basic_onprem_openshift) |
 | `VsphereVm` | `VirtualMachine` | [basic_onprem_vmware](./basic_onprem_vmware) |
-| `AwsVpc` | `VirtualNetwork` | [basic_cicd](./basic_cicd), [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
+| `AwsVpc` | `VirtualNetwork` | [aws_platform_m0](./aws_platform_m0), [basic_cicd](./basic_cicd), [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
+| `AwsVpcEndpoint` | `VpcEndpoint` | [aws_platform_m0](./aws_platform_m0) |
 | `AzureVnet` | `VirtualNetwork` | [basic_caas_data](./basic_caas_data), [basic_caas_security](./basic_caas_security), [basic_caas_spark](./basic_caas_spark), [basic_container_platform](./basic_container_platform), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer), [basic_observability](./basic_observability) |
 | `GcpVpc` | `VirtualNetwork` | [basic_container_platform](./basic_container_platform), [basic_gpu_inference](./basic_gpu_inference), [basic_iaas](./basic_iaas), [basic_load_balancer](./basic_load_balancer) |
 | `HetznerNetwork` | `VirtualNetwork` | [basic_iaas](./basic_iaas) |
@@ -275,6 +281,8 @@ SDK 3.2.0 has 123 offers; 3.2.1 adds `ArubaKaas` and `WiitKaas`, which the table
 
 | Offer | Component | Sample |
 |---|---|---|
+| `AwsKmsKey` | `EncryptionKey` | [aws_platform_m0](./aws_platform_m0) |
+| `AwsSecretsManagerSecret` | `SecretStore` | [aws_platform_m0](./aws_platform_m0) |
 | `Cognito` | `IdentityProvider` | [app_with_identity](./app_with_identity) |
 | `EntraExternalId` | `IdentityProvider` | [app_with_identity](./app_with_identity) |
 | `Keycloak` | `IdentityProvider` | [basic_caas_security](./basic_caas_security) |
@@ -284,6 +292,7 @@ SDK 3.2.0 has 123 offers; 3.2.1 adds `ArubaKaas` and `WiitKaas`, which the table
 
 | Offer | Component | Sample |
 |---|---|---|
+| `AwsEcrRepository` | `ContainerRegistry` | [aws_platform_m0](./aws_platform_m0) |
 | `FractalFerretDb` | `DocumentDbms` | [fractalcloud_storage](./fractalcloud_storage) |
 | `FractalValkey` | `KeyValueDbms` | [fractalcloud_storage](./fractalcloud_storage) |
 | `AwsS3` | `ObjectStorage` | [basic_storage](./basic_storage) |
